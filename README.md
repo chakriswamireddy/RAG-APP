@@ -2,6 +2,31 @@
 
 Index a directory of PDFs, UTF-8 text, and Markdown, then ask questions with citations. Gemini embeds the documents and questions. LanceDB stores chunks locally and retrieves passages by cosine similarity. Gemini generates the answer from those passages, and the CLI verifies each citation against the retrieved text.
 
+## Architecture
+
+```mermaid
+flowchart TD
+    subgraph ingest [Ingest and index]
+        documents["Local PDFs, text, and Markdown"] --> chunk["Extract text and split into chunks"]
+        chunk --> embed_chunks["Gemini Embedding 2"]
+        chunk --> publish["Publish chunks, vectors, and source metadata"]
+        embed_chunks --> publish
+    end
+
+    publish --> db[("Local LanceDB index")]
+
+    subgraph query [Ask a question]
+        question["User question"] --> embed_query["Gemini Embedding 2"]
+        embed_query --> retrieve["Retrieve top-k chunks by cosine similarity"]
+        retrieve -->|Excerpts| generate["Gemini 3.5 Flash-Lite"]
+        question --> generate
+        generate --> verify["Check citation IDs and quotes against retrieved chunks"]
+        verify --> output["Cited answer, partial answer, or insufficient evidence"]
+    end
+
+    db --> retrieve
+```
+
 ## Setup
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.12. Create a [Gemini API key](https://aistudio.google.com/docs/api-key) with access to `gemini-embedding-2` and `gemini-3.5-flash-lite`. Set `GEMINI_API_KEY` in the environment or put `GEMINI_API_KEY=<your-key>` in a local `.env` file. The commands below use `.env`. If the key is already in the environment, omit `--env-file .env`.
